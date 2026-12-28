@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 110" width="1000" height="110" role="img" aria-label="Riptide Color Palette">
+  <rect x="0" y="0" width="1000" height="110" rx="6" fill="#080D14" stroke="#2B6EA8" stroke-width="2"/>
+  <rect x="16" y="16" width="184" height="54" rx="3" fill="#D8F5F3" stroke="#080D14" stroke-width="1"/>
+  <rect x="212" y="16" width="184" height="54" rx="3" fill="#3EA3E1"/>
+  <rect x="408" y="16" width="184" height="54" rx="3" fill="#2475C4"/>
+  <rect x="604" y="16" width="184" height="54" rx="3" fill="#1A5CAC"/>
+  <rect x="800" y="16" width="184" height="54" rx="3" fill="#080D14" stroke="#3EA3E1" stroke-width="1.5"/>
+
+  <text x="108" y="92" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="700" fill="#D8F5F3">ICE • #D8F5F3</text>
+  <text x="304" y="92" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="700" fill="#3EA3E1">SKY • #3EA3E1</text>
+  <text x="500" y="92" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="700" fill="#7CB6D9">OCEAN • #2475C4</text>
+  <text x="696" y="92" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="700" fill="#7CB6D9">ROYAL • #1A5CAC</text>
+  <text x="892" y="92" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="700" fill="#D8F5F3">ABYSS • #080D14</text>
+</svg>
