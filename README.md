@@ -12,10 +12,10 @@
 
 <!-- Download CTA -->
 <p>
-  <a href="https://github.com/Rrayan0001/DOC_APP/raw/main/app-arm64-v8a-release.apk">
-    <img src="https://img.shields.io/badge/DOWNLOAD_DOC__APP_APK-arm64--v8a_(direct)-3EA3E1?style=for-the-badge&logo=android&logoColor=080D14&labelColor=080D14" alt="Download DOC_APP Android APK" />
+  <a href="https://github.com/Rrayan0001/DOC_APP/raw/main/Doc_App.apk">
+    <img src="https://img.shields.io/badge/DOWNLOAD_DOC__APP_APK-Doc__App.apk_(direct)-3EA3E1?style=for-the-badge&logo=android&logoColor=080D14&labelColor=080D14" alt="Download DOC_APP Android APK" />
   </a>
-  <a href="app-arm64-v8a-release.apk">
+  <a href="Doc_App.apk">
     <img src="https://img.shields.io/badge/VIEW_APK_FILE-DOC__APP-2475C4?style=for-the-badge&logo=github&logoColor=D8F5F3&labelColor=080D14" alt="View APK in repo" />
   </a>
 </p>
@@ -52,8 +52,8 @@
 
 Download **DOC_APP** directly from this repository — no Play Store account, no tracking, no cloud sign-up:
 
-- **Direct Download (Recommended for modern Android phones):** [**`app-arm64-v8a-release.apk`**](https://github.com/Rrayan0001/DOC_APP/raw/main/app-arm64-v8a-release.apk)
-- **Browse in Repo:** [`app-arm64-v8a-release.apk`](app-arm64-v8a-release.apk)
+- **Direct Download (Recommended for modern Android phones):** [**`Doc_App.apk`**](https://github.com/Rrayan0001/DOC_APP/raw/main/Doc_App.apk)
+- **Browse in Repo:** [`Doc_App.apk`](Doc_App.apk)
 
 > **Repo URL:** `https://github.com/Rrayan0001/DOC_APP.git`
 >
