@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/readme/hero-banner.svg" alt="GovVault — Riptide Offline ID & Card Vault" width="100%" />
+<img src="assets/readme/hero-banner.svg" alt="Paka — Riptide Offline ID & Card Vault" width="100%" />
 
 <br />
 
@@ -12,11 +12,11 @@
 
 <!-- Download CTA -->
 <p>
-  <a href="https://github.com/Rrayan0001/DOC_APP/releases/latest">
-    <img src="https://img.shields.io/badge/DOWNLOAD_ANDROID_APK-arm64--v8a_(58.1_MB)-3EA3E1?style=for-the-badge&logo=android&logoColor=080D14&labelColor=080D14" alt="Download Android APK" />
+  <a href="https://github.com/Rrayan0001/DOC_APP/raw/main/app-arm64-v8a-release.apk">
+    <img src="https://img.shields.io/badge/DOWNLOAD_PAKA_APK-arm64--v8a_(direct)-3EA3E1?style=for-the-badge&logo=android&logoColor=080D14&labelColor=080D14" alt="Download Paka Android APK" />
   </a>
-  <a href="https://github.com/Rrayan0001/DOC_APP/releases">
-    <img src="https://img.shields.io/badge/ALL_RELEASES-v1.0.0-2475C4?style=for-the-badge&logo=github&logoColor=D8F5F3&labelColor=080D14" alt="All Releases" />
+  <a href="app-arm64-v8a-release.apk">
+    <img src="https://img.shields.io/badge/VIEW_APK_FILE-DOC__APP-2475C4?style=for-the-badge&logo=github&logoColor=D8F5F3&labelColor=080D14" alt="View APK in repo" />
   </a>
 </p>
 
@@ -48,17 +48,16 @@
 
 ## 📲 Download
 
-Grab the latest Android APK from **[GitHub Releases](https://github.com/Rrayan0001/DOC_APP/releases/latest)** (no Play Store account, no tracking, no cloud sign-up):
+<img src="assets/readme/paka-icon.png" alt="Paka App Icon" width="84" align="right" />
 
-| Target | File | Size | Recommended For |
-| :--- | :--- | :---: | :--- |
-| **ARM64** | `app-arm64-v8a-release.apk` | `58.1 MB` | **Most modern Android phones** (2018+) |
-| **ARMv7** | `app-armeabi-v7a-release.apk` | `45.1 MB` | Older 32-bit Android devices |
-| **x86_64** | `app-x86_64-release.apk` | `46.3 MB` | Android emulators & Intel tablets |
+Download **Paka** directly from this repository — no Play Store account, no tracking, no cloud sign-up:
+
+- **Direct Download (Recommended for modern Android phones):** [**`app-arm64-v8a-release.apk`**](https://github.com/Rrayan0001/DOC_APP/raw/main/app-arm64-v8a-release.apk)
+- **Browse in Repo:** [`app-arm64-v8a-release.apk`](app-arm64-v8a-release.apk)
 
 > **Repo URL:** `https://github.com/Rrayan0001/DOC_APP.git`
 >
-> *No cloud backend required — once installed, GovVault works 100% offline. Optional one-time ~23 MB AI model download enables semantic search.*
+> *No cloud backend required — once installed, Paka works 100% offline. Optional one-time ~23 MB AI model download enables semantic search.*
 
 <p align="center">
   <img src="assets/readme/divider.svg" alt="" width="100%" />
@@ -154,7 +153,7 @@ flowchart LR
 
 ## 🎨 Riptide Pixel Theme
 
-GovVault ships with a custom **retro pixel-art UI** (ordered 4×4 Bayer dithered wave banners, discrete 11×11 pixel shield emblem, equalizer category bar strip, sharp 2–4 px pixel frames) built strictly around the **Riptide** color palette:
+Paka ships with a custom **retro pixel-art UI** (ordered 4×4 Bayer dithered wave banners, discrete 11×11 pixel shield emblem, equalizer category bar strip, sharp 2–4 px pixel frames) built strictly around the **Riptide** color palette:
 
 <p align="center">
   <img src="assets/readme/riptide-palette.svg" alt="Riptide Color Palette: #D8F5F3 #3EA3E1 #2475C4 #1A5CAC #080D14" width="100%" />
@@ -297,7 +296,7 @@ flutter build apk --release --split-per-abi
 
 ### Built with Flutter, on-device AI & the Riptide pixel palette.
 
-**Your IDs belong on your phone — not someone else's cloud.**
+**Paka** — *Your IDs belong on your phone, not someone else's cloud.*
 
 <br />
 

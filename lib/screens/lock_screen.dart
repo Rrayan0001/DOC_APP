@@ -263,13 +263,13 @@ class _LockScreenState extends State<LockScreen> {
                               ),
                           const SizedBox(height: 16),
                           const Text(
-                            'GOVVAULT',
+                            'PAKA',
                             style: TextStyle(
                               fontFamily: 'Poppins',
-                              fontSize: 30,
+                              fontSize: 32,
                               fontWeight: FontWeight.w800,
                               color: RiptideColors.ice,
-                              letterSpacing: 4,
+                              letterSpacing: 6,
                             ),
                           ),
                           const SizedBox(height: 2),
