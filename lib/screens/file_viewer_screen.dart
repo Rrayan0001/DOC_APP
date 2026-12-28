@@ -3,11 +3,11 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import '../services/file_crypto_service.dart';
 import '../theme/app_theme.dart';
 
-/// In-app document viewer. PDFs are rendered with pdfrx, images with a
-/// pinch-to-zoom viewer. Keeps documents inside the vault instead of handing
-/// them to external apps.
+/// In-app document viewer that transparently decrypts `.enc` vault files into
+/// temporary memory/cache for display and cleans them up on demand.
 class FileViewerScreen extends StatefulWidget {
   const FileViewerScreen({super.key, required this.title, required this.paths});
 
@@ -19,29 +19,46 @@ class FileViewerScreen extends StatefulWidget {
 }
 
 class _FileViewerScreenState extends State<FileViewerScreen> {
-  late final List<String> pages;
+  List<String> pages = [];
+  bool loading = true;
   int current = 0;
 
-  static bool isPdf(String path) => path.toLowerCase().endsWith('.pdf');
+  static bool isPdf(String path) {
+    final lower = path.toLowerCase();
+    return lower.endsWith('.pdf') || lower.endsWith('.pdf.enc');
+  }
 
   @override
   void initState() {
     super.initState();
-    pages = widget.paths
-        .where((p) => p.isNotEmpty && File(p).existsSync())
-        .toList();
+    _prepare();
+  }
+
+  Future<void> _prepare() async {
+    final resolved = <String>[];
+    for (final p in widget.paths) {
+      if (p.isEmpty || !File(p).existsSync()) continue;
+      final readable = await FileCryptoService.materializeForRead(p);
+      resolved.add(readable);
+    }
+    if (!mounted) return;
+    setState(() {
+      pages = resolved;
+      loading = false;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     return Scaffold(
-      backgroundColor: context.palette.canvas,
+      backgroundColor: p.canvas,
       appBar: AppBar(
-        backgroundColor: context.palette.surface,
+        backgroundColor: p.surface,
         elevation: 0,
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(2),
-          child: Container(height: 2, color: context.palette.border),
+          child: Container(height: 2, color: p.border),
         ),
         leading: Padding(
           padding: const EdgeInsets.all(10),
@@ -49,22 +66,18 @@ class _FileViewerScreenState extends State<FileViewerScreen> {
             onTap: () => Navigator.pop(context),
             child: Container(
               decoration: BoxDecoration(
-                color: context.palette.surfaceAlt,
-                border: Border.all(color: context.palette.border, width: 2),
+                color: p.surfaceAlt,
+                border: Border.all(color: p.border, width: 2),
                 borderRadius: BorderRadius.circular(4),
                 boxShadow: [
                   BoxShadow(
-                    color: context.palette.shadow,
+                    color: p.shadow,
                     offset: const Offset(2, 2),
                     blurRadius: 0,
                   ),
                 ],
               ),
-              child: Icon(
-                Icons.arrow_back,
-                color: context.palette.ink,
-                size: 18,
-              ),
+              child: Icon(Icons.arrow_back, color: p.ink, size: 18),
             ),
           ),
         ),
@@ -79,7 +92,7 @@ class _FileViewerScreenState extends State<FileViewerScreen> {
                 fontFamily: 'Poppins',
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
-                color: context.palette.ink,
+                color: p.ink,
               ),
             ),
             if (pages.length > 1)
@@ -88,30 +101,32 @@ class _FileViewerScreenState extends State<FileViewerScreen> {
                 style: TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 10,
-                  color: context.palette.muted,
+                  color: p.muted,
                 ),
               ),
           ],
         ),
       ),
-      body: pages.isEmpty ? _missing() : _body(),
+      body: loading
+          ? Center(
+              child: CircularProgressIndicator(color: p.accent, strokeWidth: 3),
+            )
+          : (pages.isEmpty ? _missing() : _body()),
     );
   }
 
   Widget _body() {
-    // PDFs scroll their own pages, so swiping between files must not fight
-    // the PDF viewer's own horizontal pan: use explicit prev/next controls.
     if (pages.any(isPdf)) {
       return Column(
         children: [
           Expanded(
             child: IndexedStack(
               index: current,
-              children: [for (final p in pages) _pageView(p)],
+              children: [for (final path in pages) _pageView(path)],
             ),
           ),
           if (pages.length > 1) _pagerRow(),
-          SizedBox(height: 12),
+          const SizedBox(height: 12),
         ],
       );
     }
@@ -127,7 +142,7 @@ class _FileViewerScreenState extends State<FileViewerScreen> {
 
   Widget _imagePage(String path) {
     return Container(
-      color: Colors.black,
+      color: RiptideColors.abyss,
       child: InteractiveViewer(
         maxScale: 5,
         child: Center(
@@ -143,17 +158,18 @@ class _FileViewerScreenState extends State<FileViewerScreen> {
 
   Widget _pdfPage(String path) {
     return Container(
-      color: Colors.black,
+      color: RiptideColors.abyss,
       child: PdfViewer.file(
         path,
-        params: PdfViewerParams(backgroundColor: Colors.grey.shade800),
+        params: const PdfViewerParams(backgroundColor: Color(0xFF0D1622)),
       ),
     );
   }
 
   Widget _pagerRow() {
+    final p = context.palette;
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -165,14 +181,14 @@ class _FileViewerScreenState extends State<FileViewerScreen> {
             ),
           ),
           Padding(
-            padding: EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
             child: Text(
               '${current + 1} / ${pages.length}',
               style: TextStyle(
                 fontFamily: 'Poppins',
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
-                color: context.palette.ink,
+                color: p.ink,
               ),
             ),
           ),
@@ -219,19 +235,20 @@ class _FileViewerScreenState extends State<FileViewerScreen> {
   }
 
   Widget _missing() {
+    final p = context.palette;
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('📄', style: TextStyle(fontSize: 48)),
-          SizedBox(height: 12),
+          Icon(Icons.description_outlined, size: 48, color: p.faint),
+          const SizedBox(height: 12),
           Text(
             'FILE NOT FOUND',
             style: TextStyle(
               fontFamily: 'Poppins',
-              fontSize: 16,
+              fontSize: 15,
               fontWeight: FontWeight.w700,
-              color: context.palette.muted,
+              color: p.muted,
               letterSpacing: 1,
             ),
           ),

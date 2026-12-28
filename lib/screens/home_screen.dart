@@ -112,14 +112,14 @@ class DashboardHeader extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               const Text(
-                                'Paka',
+                                'DOC_APP',
                                 style: TextStyle(
                                   fontFamily: 'Poppins',
-                                  fontSize: 20,
+                                  fontSize: 19,
                                   fontWeight: FontWeight.w800,
                                   color: RiptideColors.ice,
                                   height: 1.1,
-                                  letterSpacing: 0.6,
+                                  letterSpacing: 0.8,
                                 ),
                               ),
                               Text(

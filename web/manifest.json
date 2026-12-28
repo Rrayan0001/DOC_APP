@@ -1,6 +1,6 @@
 {
-    "name": "Paka",
-    "short_name": "Paka",
+    "name": "DOC_APP",
+    "short_name": "DOC_APP",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

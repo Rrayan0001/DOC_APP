@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../services/vault_store.dart';
 import '../theme/app_theme.dart';
+import 'settings_screen.dart';
 
 // Riptide accent cycle for portal tiles.
 const _accentColors = [
@@ -169,6 +170,14 @@ class _WebsitesScreenState extends State<WebsitesScreen> {
           ),
         ),
         actions: [
+          IconButton(
+            tooltip: 'Settings & Backup',
+            icon: Icon(Icons.settings_outlined, color: p.ink),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const SettingsScreen()),
+            ).then((_) => setState(() {})),
+          ),
           IconButton(
             icon: Icon(
               Theme.of(context).brightness == Brightness.dark

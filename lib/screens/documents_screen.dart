@@ -9,14 +9,15 @@ import 'package:path_provider/path_provider.dart';
 import '../screens/document_detail_screen.dart';
 import '../services/document_parser.dart';
 import '../services/embedding_service.dart';
+import '../services/expiry_service.dart';
+import '../services/file_crypto_service.dart';
 import '../services/image_quality_service.dart';
 import '../services/ocr_service.dart';
 import '../services/vault_analyzer_service.dart';
 import '../services/vault_store.dart';
 import '../theme/app_theme.dart';
 import 'home_screen.dart' show DashboardHeader;
-
-// ─── Category helpers ──────────────────────────────────────────────────────────
+import 'settings_screen.dart';
 
 IconData _iconFor(String category) {
   switch (category) {
@@ -34,8 +35,6 @@ IconData _iconFor(String category) {
       return Icons.description_outlined;
   }
 }
-
-// ─── Main screen ──────────────────────────────────────────────────────────────
 
 class DocumentsScreen extends StatefulWidget {
   const DocumentsScreen({super.key});
@@ -57,6 +56,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   final TextEditingController _searchController = TextEditingController();
   String selectedCategory = 'All';
   String searchQuery = '';
+  bool _onlyExpiring = false;
   bool _scanning = false;
   Timer? _semDebounce;
   List<({Map<String, dynamic> doc, int index, double score})> _semHits = [];
@@ -82,7 +82,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     }
   }
 
-  // ─── Internal analyzer triggers ────────────────────────────────────────────
+  // ─── Analyzer triggers ─────────────────────────────────────────────────────
 
   Future<void> _runAnalyzer({bool rescanAllImages = false}) async {
     final report = await VaultAnalyzerService.instance.analyzeAll(
@@ -183,138 +183,140 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       );
   }
 
-  // ─── Document CRUD & OCR ───────────────────────────────────────────────────
+  // ─── Document CRUD & Encrypted Storage ─────────────────────────────────────
 
-  Future<Map<String, String>?> askDetails(String fileName) async {
+  Future<Map<String, String>?> askDetails(
+    String fileName, {
+    String? defaultCategory,
+  }) async {
     final titleController = TextEditingController(text: fileName);
     final lower = fileName.toLowerCase();
-    var category = (lower.contains('card') ||
-            lower.contains('sbi') ||
-            lower.contains('hdfc') ||
-            lower.contains('icici') ||
-            lower.contains('visa') ||
-            lower.contains('master'))
-        ? 'Cards'
-        : 'ID';
+    var category =
+        defaultCategory ??
+        ((lower.contains('card') ||
+                lower.contains('sbi') ||
+                lower.contains('hdfc') ||
+                lower.contains('icici') ||
+                lower.contains('visa') ||
+                lower.contains('master'))
+            ? 'Cards'
+            : 'ID');
 
     return showDialog<Map<String, String>>(
       context: context,
-      builder: (context) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            final p = context.palette;
-            return Dialog(
-              backgroundColor: Colors.transparent,
-              child: Container(
-                decoration: BoxDecoration(
-                  color: p.surface,
-                  borderRadius: BorderRadius.circular(4),
-                  border: Border.all(color: p.border, width: 2),
-                  boxShadow: [
-                    BoxShadow(
-                      color: p.shadow,
-                      offset: const Offset(4, 4),
-                      blurRadius: 0,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          final p = context.palette;
+          return Dialog(
+            backgroundColor: Colors.transparent,
+            child: Container(
+              decoration: BoxDecoration(
+                color: p.surface,
+                borderRadius: BorderRadius.circular(4),
+                border: Border.all(color: p.border, width: 2),
+                boxShadow: [
+                  BoxShadow(
+                    color: p.shadow,
+                    offset: const Offset(4, 4),
+                    blurRadius: 0,
+                  ),
+                ],
+              ),
+              padding: const EdgeInsets.all(22),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'DOCUMENT DETAILS',
+                    style: TextStyle(
+                      fontFamily: 'Poppins',
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: p.ink,
+                      letterSpacing: 1.2,
                     ),
-                  ],
-                ),
-                padding: const EdgeInsets.all(22),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'DOCUMENT DETAILS',
-                      style: TextStyle(
-                        fontFamily: 'Poppins',
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: p.ink,
-                        letterSpacing: 1.2,
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: titleController,
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 14,
+                      color: p.ink,
+                    ),
+                    decoration: InputDecoration(
+                      labelText: 'Title',
+                      filled: true,
+                      fillColor: p.surfaceAlt,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    decoration: BoxDecoration(
+                      color: p.surfaceAlt,
+                      borderRadius: BorderRadius.circular(4),
+                      border: Border.all(color: p.border, width: 2),
+                    ),
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<String>(
+                        value: category,
+                        isExpanded: true,
+                        dropdownColor: p.surface,
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 14,
+                          color: p.ink,
+                        ),
+                        items: categories
+                            .map(
+                              (c) => DropdownMenuItem(value: c, child: Text(c)),
+                            )
+                            .toList(),
+                        onChanged: (value) {
+                          if (value != null) {
+                            setDialogState(() => category = value);
+                          }
+                        },
                       ),
                     ),
-                    const SizedBox(height: 14),
-                    TextField(
-                      controller: titleController,
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 14,
-                        color: p.ink,
+                  ),
+                  const SizedBox(height: 18),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _dialogButton(
+                          label: 'CANCEL',
+                          color: p.surfaceAlt,
+                          textColor: p.ink,
+                          onTap: () => Navigator.pop(context),
+                        ),
                       ),
-                      decoration: InputDecoration(
-                        labelText: 'Title',
-                        filled: true,
-                        fillColor: p.surfaceAlt,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      decoration: BoxDecoration(
-                        color: p.surfaceAlt,
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(color: p.border, width: 2),
-                      ),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<String>(
-                          value: category,
-                          isExpanded: true,
-                          dropdownColor: p.surface,
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 14,
-                            color: p.ink,
-                          ),
-                          items: categories
-                              .map(
-                                (c) =>
-                                    DropdownMenuItem(value: c, child: Text(c)),
-                              )
-                              .toList(),
-                          onChanged: (value) {
-                            if (value != null) {
-                              setDialogState(() => category = value);
-                            }
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _dialogButton(
+                          label: 'SAVE',
+                          color: p.accent,
+                          textColor: p.onAccent,
+                          onTap: () {
+                            Navigator.pop(context, {
+                              'title': titleController.text.trim().isEmpty
+                                  ? fileName
+                                  : titleController.text.trim(),
+                              'category': category,
+                            });
                           },
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 18),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _dialogButton(
-                            label: 'CANCEL',
-                            color: p.surfaceAlt,
-                            textColor: p.ink,
-                            onTap: () => Navigator.pop(context),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _dialogButton(
-                            label: 'SAVE',
-                            color: p.accent,
-                            textColor: p.onAccent,
-                            onTap: () {
-                              Navigator.pop(context, {
-                                'title': titleController.text.trim().isEmpty
-                                    ? fileName
-                                    : titleController.text.trim(),
-                                'category': category,
-                              });
-                            },
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
+                ],
               ),
-            );
-          },
-        );
-      },
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -339,13 +341,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
               color: p.surface,
               border: Border.all(color: p.danger, width: 2),
               borderRadius: BorderRadius.circular(4),
-              boxShadow: [
-                BoxShadow(
-                  color: p.shadow,
-                  offset: const Offset(4, 4),
-                  blurRadius: 0,
-                ),
-              ],
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -417,13 +412,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
           color: color,
           border: Border.all(color: p.border, width: 2),
           borderRadius: BorderRadius.circular(4),
-          boxShadow: [
-            BoxShadow(
-              color: p.shadow,
-              offset: const Offset(2, 2),
-              blurRadius: 0,
-            ),
-          ],
         ),
         child: Text(
           label,
@@ -433,6 +421,189 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
             fontWeight: FontWeight.w700,
             color: textColor,
             letterSpacing: 0.8,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Guided **Front + Back** card capture so OCR reliably reads both the card
+  /// number/name/expiry and the back-side CVV together.
+  Future<void> addCardFrontBack() async {
+    String? frontPath;
+    String? backPath;
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          final p = ctx.palette;
+          return Dialog(
+            backgroundColor: Colors.transparent,
+            child: Container(
+              padding: const EdgeInsets.all(22),
+              decoration: BoxDecoration(
+                color: p.surface,
+                borderRadius: BorderRadius.circular(4),
+                border: Border.all(color: p.border, width: 2),
+                boxShadow: [
+                  BoxShadow(
+                    color: p.shadow,
+                    offset: const Offset(4, 4),
+                    blurRadius: 0,
+                  ),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'ADD CARD (FRONT + BACK)',
+                    style: TextStyle(
+                      fontFamily: 'Poppins',
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: p.ink,
+                      letterSpacing: 1,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Pick both sides so the parser captures Card Number, Expiry, Name, AND back-side CVV together.',
+                    style: TextStyle(fontSize: 12, color: p.muted),
+                  ),
+                  const SizedBox(height: 16),
+                  _slotButton(
+                    ctx,
+                    label: frontPath == null
+                        ? '1. PICK FRONT PHOTO'
+                        : '✓ FRONT: ${frontPath!.split('/').last}',
+                    done: frontPath != null,
+                    onTap: () async {
+                      VaultStore.suspendAutoLock = true;
+                      try {
+                        final res = await FilePicker.pickFiles();
+                        if (res.isNotEmpty && res.first.path != null) {
+                          setDialogState(() => frontPath = res.first.path);
+                        }
+                      } finally {
+                        VaultStore.suspendAutoLock = false;
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  _slotButton(
+                    ctx,
+                    label: backPath == null
+                        ? '2. PICK BACK PHOTO (CVV)'
+                        : '✓ BACK: ${backPath!.split('/').last}',
+                    done: backPath != null,
+                    onTap: () async {
+                      VaultStore.suspendAutoLock = true;
+                      try {
+                        final res = await FilePicker.pickFiles();
+                        if (res.isNotEmpty && res.first.path != null) {
+                          setDialogState(() => backPath = res.first.path);
+                        }
+                      } finally {
+                        VaultStore.suspendAutoLock = false;
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 18),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx, false),
+                        child: const Text('CANCEL'),
+                      ),
+                      const SizedBox(width: 8),
+                      ElevatedButton(
+                        onPressed: (frontPath == null && backPath == null)
+                            ? null
+                            : () => Navigator.pop(ctx, true),
+                        child: const Text('CONTINUE'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+
+    if (saved != true) return;
+    final picked = [
+      if (frontPath != null) frontPath!,
+      if (backPath != null) backPath!,
+    ];
+    if (picked.isEmpty) return;
+
+    final proceed = await _qualityGate(picked);
+    if (!proceed) return;
+
+    final details = await askDetails('Credit Card', defaultCategory: 'Cards');
+    if (details == null) return;
+
+    final folder = await getApplicationDocumentsDirectory();
+    final storedPaths = <String>[];
+    for (var i = 0; i < picked.length; i++) {
+      final src = picked[i];
+      final name = src.split('/').last;
+      final encTarget =
+          '${folder.path}/${DateTime.now().millisecondsSinceEpoch}_${i}_$name.enc';
+      await FileCryptoService.copyEncrypted(src, encTarget);
+      storedPaths.add(encTarget);
+    }
+
+    final id = VaultStore.newId();
+    await box.add({
+      'id': id,
+      'title': details['title'],
+      'category': details['category'],
+      'path': storedPaths.first,
+      'paths': storedPaths,
+      'date': DateTime.now().toIso8601String(),
+      'ocrStatus': 'pending',
+    });
+
+    if (mounted) setState(() {});
+    _runOcrById(id, storedPaths);
+  }
+
+  Widget _slotButton(
+    BuildContext context, {
+    required String label,
+    required bool done,
+    required VoidCallback onTap,
+  }) {
+    final p = context.palette;
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        decoration: BoxDecoration(
+          color: done ? p.success.withValues(alpha: 0.14) : p.surfaceAlt,
+          borderRadius: BorderRadius.circular(4),
+          border: Border.all(
+            color: done ? p.success : p.border,
+            width: 1.8,
+          ),
+        ),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: done ? p.success : p.ink,
           ),
         ),
       ),
@@ -459,8 +630,8 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       for (var i = 0; i < files.length; i++) {
         final f = files[i];
         final newPath =
-            '${folder.path}/${DateTime.now().millisecondsSinceEpoch}_${i}_${f.name}';
-        await File(f.path!).copy(newPath);
+            '${folder.path}/${DateTime.now().millisecondsSinceEpoch}_${i}_${f.name}.enc';
+        await FileCryptoService.copyEncrypted(f.path!, newPath);
         paths.add(newPath);
       }
 
@@ -514,23 +685,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       }
       if (sources.isEmpty) return;
 
-      final paths = <String>[];
-      for (var i = 0; i < sources.length; i++) {
-        final src = sources[i];
-        if (!File(src).existsSync()) continue;
-        if (src.startsWith(folder.path)) {
-          paths.add(src);
-        } else {
-          final name = src.split('/').last;
-          final newPath =
-              '${folder.path}/${DateTime.now().millisecondsSinceEpoch}_${i}_$name';
-          await File(src).copy(newPath);
-          paths.add(newPath);
-        }
-      }
-      if (paths.isEmpty) return;
-
-      final proceed = await _qualityGate(paths);
+      final proceed = await _qualityGate(sources);
       if (!proceed) {
         await scanDocument();
         return;
@@ -538,6 +693,19 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
 
       final details = await askDetails('Scanned document');
       if (details == null) return;
+
+      final paths = <String>[];
+      for (var i = 0; i < sources.length; i++) {
+        final src = sources[i];
+        if (!File(src).existsSync()) continue;
+        final name = src.split('/').last;
+        final encPath =
+            '${folder.path}/${DateTime.now().millisecondsSinceEpoch}_${i}_$name.enc';
+        await FileCryptoService.copyEncrypted(src, encPath);
+        paths.add(encPath);
+      }
+      if (paths.isEmpty) return;
+
       final id = VaultStore.newId();
       await box.add({
         'id': id,
@@ -561,7 +729,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     }
   }
 
-  /// Runs OCR and structured parsing safely using stable document [id].
   Future<void> _runOcrById(String id, List<String> paths) async {
     if (!OcrService.isSupported) {
       final index = VaultStore.indexOfDoc(id);
@@ -681,11 +848,26 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       doc['_idx'] = i;
       out.add(doc);
     }
+    // Pinned documents always float to the top.
+    out.sort((a, b) {
+      final ap = a['pinned'] == true ? 1 : 0;
+      final bp = b['pinned'] == true ? 1 : 0;
+      if (ap != bp) return bp.compareTo(ap);
+      final ad = a['date']?.toString() ?? '';
+      final bd = b['date']?.toString() ?? '';
+      return bd.compareTo(ad);
+    });
     return out;
   }
 
   List<Map<String, dynamic>> get _filtered {
     var docs = _docs;
+    if (_onlyExpiring) {
+      docs = docs.where((d) {
+        final st = ExpiryService.evaluate(d).state;
+        return st == ExpiryState.expired || st == ExpiryState.expiringSoon;
+      }).toList();
+    }
     if (selectedCategory != 'All') {
       docs = docs
           .where(
@@ -714,14 +896,18 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   }
 
   bool _matchesQuery(Map<String, dynamic> doc, String q) {
-    if ((doc['title'] ?? '').toString().toLowerCase().contains(q)) {
-      return true;
-    }
+    if ((doc['title'] ?? '').toString().toLowerCase().contains(q)) return true;
     if ((doc['category'] ?? '').toString().toLowerCase().contains(q)) {
       return true;
     }
     if ((doc['ocrText'] ?? '').toString().toLowerCase().contains(q)) {
       return true;
+    }
+    final tags = doc['tags'];
+    if (tags is List) {
+      for (final t in tags) {
+        if (t.toString().toLowerCase().contains(q)) return true;
+      }
     }
     final fields = doc['fields'];
     if (fields is Map) {
@@ -779,13 +965,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
               color: p.surface,
               border: Border.all(color: p.border, width: 2),
               borderRadius: BorderRadius.circular(4),
-              boxShadow: [
-                BoxShadow(
-                  color: p.shadow,
-                  offset: const Offset(4, 4),
-                  blurRadius: 0,
-                ),
-              ],
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -804,11 +983,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                 const SizedBox(height: 10),
                 Text(
                   'Search your vault by meaning, not just keywords.\n\nDownloads a ~23 MB AI model once, then runs 100% offline on this device — no API keys, nothing leaves your phone.',
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 13,
-                    color: p.muted,
-                  ),
+                  style: TextStyle(fontSize: 13, color: p.muted),
                 ),
                 const SizedBox(height: 18),
                 Row(
@@ -893,14 +1068,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 12,
-                      color: p.muted,
-                    ),
-                  ),
+                  Text(label, style: TextStyle(fontSize: 12, color: p.muted)),
                 ],
               ),
             ),
@@ -948,7 +1116,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     return dates.last;
   }
 
-  /// Normalized category bar values for the pixel equalizer strip.
   ({List<double> values, int highlight}) _categoryBars(
     List<Map<String, dynamic>> docs,
   ) {
@@ -958,17 +1125,12 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     ];
     final maxCount = counts.fold<int>(0, (a, b) => a > b ? a : b);
     if (maxCount == 0) {
-      return (
-        values: [0.22, 0.34, 0.28, 0.20, 0.18, 0.15],
-        highlight: 0,
-      );
+      return (values: [0.22, 0.34, 0.28, 0.20, 0.18, 0.15], highlight: 0);
     }
     final values = counts.map((c) => (c / maxCount).clamp(0.16, 1.0)).toList();
     final highlight = counts.indexOf(maxCount);
     return (values: values, highlight: highlight);
   }
-
-  // ─── Search + filters ──────────────────────────────────────────────────────
 
   Widget _buildSearchBar() {
     final p = context.palette;
@@ -998,18 +1160,10 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
               child: TextField(
                 controller: _searchController,
                 onChanged: _onSearchChanged,
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 13.5,
-                  color: p.ink,
-                ),
+                style: TextStyle(fontSize: 13.5, color: p.ink),
                 decoration: InputDecoration(
-                  hintText: 'Search title, card, CVV or OCR text…',
-                  hintStyle: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 12.5,
-                    color: p.faint,
-                  ),
+                  hintText: 'Search title, card, tag, CVV or OCR text…',
+                  hintStyle: TextStyle(fontSize: 12.5, color: p.faint),
                   filled: false,
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
@@ -1044,9 +1198,12 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
         separatorBuilder: (_, _) => const SizedBox(width: 8),
         itemBuilder: (_, i) {
           final chip = chips[i];
-          final selected = selectedCategory == chip;
+          final selected = selectedCategory == chip && !_onlyExpiring;
           return GestureDetector(
-            onTap: () => setState(() => selectedCategory = chip),
+            onTap: () => setState(() {
+              selectedCategory = chip;
+              _onlyExpiring = false;
+            }),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 110),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
@@ -1057,15 +1214,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                   color: selected ? p.highlight : p.border,
                   width: 1.8,
                 ),
-                boxShadow: selected
-                    ? [
-                        BoxShadow(
-                          color: p.shadow,
-                          offset: const Offset(2, 2),
-                          blurRadius: 0,
-                        ),
-                      ]
-                    : [],
               ),
               child: Text(
                 chip.toUpperCase(),
@@ -1084,8 +1232,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     );
   }
 
-  // ─── Build ─────────────────────────────────────────────────────────────────
-
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
@@ -1095,8 +1241,11 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
         .where((d) => (d['category'] ?? '').toString() == 'Cards')
         .length;
     final bars = _categoryBars(allDocs);
+    final expirySummary = ExpiryService.summarize(allDocs);
+    final hasExpiryAlert =
+        expirySummary.expired > 0 || expirySummary.expiringSoon > 0;
     final hasActiveFilter =
-        selectedCategory != 'All' || searchQuery.trim().isNotEmpty;
+        selectedCategory != 'All' || searchQuery.trim().isNotEmpty || _onlyExpiring;
 
     return Scaffold(
       backgroundColor: p.canvas,
@@ -1128,18 +1277,12 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                 onPressed: _showAnalyzerSheet,
               ),
               IconButton(
-                icon: Icon(
-                  Theme.of(context).brightness == Brightness.dark
-                      ? Icons.light_mode_outlined
-                      : Icons.dark_mode_outlined,
-                  color: p.ink,
-                ),
-                onPressed: () {
-                  themeModeNotifier.value =
-                      Theme.of(context).brightness == Brightness.dark
-                      ? ThemeMode.light
-                      : ThemeMode.dark;
-                },
+                tooltip: 'Settings & Backup',
+                icon: Icon(Icons.settings_outlined, color: p.ink),
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const SettingsScreen()),
+                ).then((_) => setState(() {})),
               ),
               if (_scanning)
                 Padding(
@@ -1165,6 +1308,70 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
             onRunAnalyzer: _showAnalyzerSheet,
             onToggleAutoDaily: _toggleAutoDaily,
           ),
+
+          // Expiry alert banner
+          if (hasExpiryAlert)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
+                child: GestureDetector(
+                  onTap: () => setState(() => _onlyExpiring = !_onlyExpiring),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _onlyExpiring
+                          ? p.danger
+                          : p.danger.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(4),
+                      border: Border.all(color: p.danger, width: 1.8),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.warning_amber_rounded,
+                          size: 18,
+                          color: _onlyExpiring ? RiptideColors.abyss : p.danger,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            [
+                              if (expirySummary.expired > 0)
+                                '${expirySummary.expired} expired',
+                              if (expirySummary.expiringSoon > 0)
+                                '${expirySummary.expiringSoon} expiring within 60d',
+                            ].join(' • ').toUpperCase(),
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                              color: _onlyExpiring
+                                  ? RiptideColors.abyss
+                                  : p.danger,
+                              letterSpacing: 0.8,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          _onlyExpiring ? 'CLEAR' : 'VIEW',
+                          style: TextStyle(
+                            fontFamily: 'Poppins',
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            color: _onlyExpiring
+                                ? RiptideColors.abyss
+                                : p.danger,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
 
           if (allDocs.isNotEmpty)
             SliverToBoxAdapter(
@@ -1210,51 +1417,23 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                       const SizedBox(height: 6),
                       Text(
                         hasActiveFilter
-                            ? 'Try another category or clear your search'
+                            ? 'Try another category or clear your filters'
                             : 'Upload or scan a card or ID to get started',
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 13,
-                          color: p.muted,
-                        ),
+                        style: TextStyle(fontSize: 13, color: p.muted),
                       ),
                       const SizedBox(height: 20),
-                      GestureDetector(
-                        onTap: hasActiveFilter
+                      ElevatedButton(
+                        onPressed: hasActiveFilter
                             ? () {
                                 _clearSearch();
-                                setState(() => selectedCategory = 'All');
+                                setState(() {
+                                  selectedCategory = 'All';
+                                  _onlyExpiring = false;
+                                });
                               }
-                            : addDocument,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 22,
-                            vertical: 11,
-                          ),
-                          decoration: BoxDecoration(
-                            color: p.accent,
-                            borderRadius: BorderRadius.circular(4),
-                            border: Border.all(color: p.highlight, width: 2),
-                            boxShadow: [
-                              BoxShadow(
-                                color: p.shadow,
-                                offset: const Offset(3, 3),
-                                blurRadius: 0,
-                              ),
-                            ],
-                          ),
-                          child: Text(
-                            hasActiveFilter
-                                ? 'RESET FILTERS'
-                                : 'UPLOAD DOCUMENT',
-                            style: TextStyle(
-                              fontFamily: 'Poppins',
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                              color: p.onAccent,
-                              letterSpacing: 0.8,
-                            ),
-                          ),
+                            : () => _showAddSheet(context),
+                        child: Text(
+                          hasActiveFilter ? 'RESET FILTERS' : 'ADD DOCUMENT',
                         ),
                       ),
                     ],
@@ -1270,7 +1449,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                   crossAxisCount: 2,
                   mainAxisSpacing: 12,
                   crossAxisSpacing: 12,
-                  childAspectRatio: 0.76,
+                  childAspectRatio: 0.74,
                 ),
                 delegate: SliverChildBuilderDelegate((context, i) {
                   final doc = filtered[i];
@@ -1320,7 +1499,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'ADD DOCUMENT',
+                'ADD TO VAULT',
                 style: TextStyle(
                   fontFamily: 'Poppins',
                   fontSize: 15,
@@ -1329,12 +1508,23 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                   letterSpacing: 1.8,
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
               _sheetOption(
-                icon: Icons.upload_file_outlined,
-                label: 'Upload File',
+                icon: Icons.credit_card_outlined,
+                label: 'Add Card (Front + Back)',
                 bg: p.accent,
                 fg: p.onAccent,
+                onTap: () {
+                  Navigator.pop(sheetCtx);
+                  addCardFrontBack();
+                },
+              ),
+              const SizedBox(height: 10),
+              _sheetOption(
+                icon: Icons.upload_file_outlined,
+                label: 'Upload File (Encrypted)',
+                bg: RiptideColors.ice,
+                fg: RiptideColors.abyss,
                 onTap: () {
                   Navigator.pop(sheetCtx);
                   addDocument();
@@ -1344,8 +1534,8 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
               _sheetOption(
                 icon: Icons.document_scanner_outlined,
                 label: 'Scan with Camera',
-                bg: RiptideColors.ice,
-                fg: RiptideColors.abyss,
+                bg: p.surfaceAlt,
+                fg: p.ink,
                 onTap: () {
                   Navigator.pop(sheetCtx);
                   scanDocument();
@@ -1468,6 +1658,8 @@ class _DocCard extends StatelessWidget {
     final catColor = RiptideColors.categoryColors[category] ?? p.hairline;
     final onCat = RiptideColors.onCategory(category);
     final title = (doc['title'] ?? 'Untitled').toString();
+    final pinned = doc['pinned'] == true;
+    final expiryInfo = ExpiryService.evaluate(doc);
     final status = doc['ocrStatus']?.toString();
     final scanning = status == 'pending';
     final scanned = status == 'done';
@@ -1478,8 +1670,10 @@ class _DocCard extends StatelessWidget {
         ? '${date.day}/${date.month}/${date.year}'
         : '';
 
-    final fields = doc['fields'];
-    final subtitle = _subtitleFromFields(fields);
+    final subtitle = _subtitleFromFields(doc['fields']);
+    final tags = doc['tags'] is List
+        ? (doc['tags'] as List).map((e) => e.toString()).take(2).toList()
+        : const <String>[];
 
     return GestureDetector(
       onTap: onTap,
@@ -1487,7 +1681,10 @@ class _DocCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: p.surface,
           borderRadius: BorderRadius.circular(4),
-          border: Border.all(color: p.border, width: 2),
+          border: Border.all(
+            color: pinned ? p.accent : p.border,
+            width: pinned ? 2.2 : 2,
+          ),
           boxShadow: [
             BoxShadow(
               color: p.shadow,
@@ -1518,8 +1715,8 @@ class _DocCard extends StatelessWidget {
                     Row(
                       children: [
                         Container(
-                          width: 36,
-                          height: 36,
+                          width: 34,
+                          height: 34,
                           decoration: BoxDecoration(
                             color: catColor,
                             borderRadius: BorderRadius.circular(3),
@@ -1528,10 +1725,19 @@ class _DocCard extends StatelessWidget {
                           child: Icon(
                             _iconFor(category),
                             color: onCat,
-                            size: 20,
+                            size: 19,
                           ),
                         ),
                         const Spacer(),
+                        if (pinned)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 4),
+                            child: Icon(
+                              Icons.push_pin,
+                              size: 14,
+                              color: p.accent,
+                            ),
+                          ),
                         if (doc['_sem'] == true)
                           Container(
                             padding: const EdgeInsets.symmetric(
@@ -1549,7 +1755,6 @@ class _DocCard extends StatelessWidget {
                             child: const Text(
                               'AI',
                               style: TextStyle(
-                                fontFamily: 'Inter',
                                 fontSize: 8.5,
                                 fontWeight: FontWeight.w800,
                                 color: RiptideColors.ice,
@@ -1565,7 +1770,7 @@ class _DocCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontFamily: 'Poppins',
-                        fontSize: 13,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w600,
                         color: p.ink,
                         height: 1.25,
@@ -1578,36 +1783,73 @@ class _DocCard extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontFamily: 'Inter',
                           fontSize: 10,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w700,
                           color: p.accent,
                         ),
                       ),
                     ],
-                    const SizedBox(height: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: catColor.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(2),
-                        border: Border.all(color: catColor, width: 1),
-                      ),
-                      child: Text(
-                        category.toUpperCase(),
+                    const SizedBox(height: 5),
+                    Wrap(
+                      spacing: 4,
+                      runSpacing: 4,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: catColor.withValues(alpha: 0.2),
+                            borderRadius: BorderRadius.circular(2),
+                            border: Border.all(color: catColor, width: 1),
+                          ),
+                          child: Text(
+                            category.toUpperCase(),
+                            style: TextStyle(
+                              fontSize: 8.2,
+                              fontWeight: FontWeight.w800,
+                              color: p.ink,
+                            ),
+                          ),
+                        ),
+                        if (expiryInfo.state == ExpiryState.expired ||
+                            expiryInfo.state == ExpiryState.expiringSoon)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 5,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: p.danger.withValues(alpha: 0.18),
+                              borderRadius: BorderRadius.circular(2),
+                              border: Border.all(color: p.danger, width: 1),
+                            ),
+                            child: Text(
+                              expiryInfo.badgeLabel,
+                              style: TextStyle(
+                                fontSize: 8,
+                                fontWeight: FontWeight.w800,
+                                color: p.danger,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    if (tags.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        tags.map((t) => '#$t').join(' '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 8.5,
-                          fontWeight: FontWeight.w800,
-                          color: p.ink,
-                          letterSpacing: 0.8,
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w600,
+                          color: p.muted,
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 6),
+                    ],
+                    const SizedBox(height: 5),
                     if (scanning)
                       Row(
                         children: [
@@ -1622,11 +1864,7 @@ class _DocCard extends StatelessWidget {
                           const SizedBox(width: 6),
                           Text(
                             'Analyzing…',
-                            style: TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 10,
-                              color: p.muted,
-                            ),
+                            style: TextStyle(fontSize: 10, color: p.muted),
                           ),
                         ],
                       )
@@ -1634,8 +1872,8 @@ class _DocCard extends StatelessWidget {
                       Row(
                         children: [
                           Container(
-                            width: 7,
-                            height: 7,
+                            width: 6,
+                            height: 6,
                             decoration: BoxDecoration(
                               color: p.success,
                               borderRadius: BorderRadius.circular(1),
@@ -1645,7 +1883,6 @@ class _DocCard extends StatelessWidget {
                           Text(
                             'Analyzed',
                             style: TextStyle(
-                              fontFamily: 'Inter',
                               fontSize: 10,
                               fontWeight: FontWeight.w700,
                               color: p.success,
@@ -1657,8 +1894,8 @@ class _DocCard extends StatelessWidget {
                       Row(
                         children: [
                           Container(
-                            width: 7,
-                            height: 7,
+                            width: 6,
+                            height: 6,
                             decoration: BoxDecoration(
                               color: p.danger,
                               borderRadius: BorderRadius.circular(1),
@@ -1667,11 +1904,8 @@ class _DocCard extends StatelessWidget {
                           const SizedBox(width: 5),
                           Expanded(
                             child: Text(
-                              'Scan failed — tap to retry',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                              'Scan failed',
                               style: TextStyle(
-                                fontFamily: 'Inter',
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
                                 color: p.danger,
@@ -1686,11 +1920,7 @@ class _DocCard extends StatelessWidget {
                         Expanded(
                           child: Text(
                             dateLabel,
-                            style: TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 10,
-                              color: p.faint,
-                            ),
+                            style: TextStyle(fontSize: 10, color: p.faint),
                           ),
                         ),
                         GestureDetector(
@@ -1708,7 +1938,7 @@ class _DocCard extends StatelessWidget {
                             child: Icon(
                               Icons.delete_outline,
                               color: p.danger,
-                              size: 15,
+                              size: 14,
                             ),
                           ),
                         ),

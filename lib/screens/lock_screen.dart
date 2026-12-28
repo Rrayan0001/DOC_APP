@@ -12,12 +12,46 @@ import '../theme/app_theme.dart';
 import '../widgets/pixel_ui.dart';
 import 'home_screen.dart';
 
+/// Shared helper for verifying and updating the salted SHA-256 vault PIN.
+class PinHelper {
+  PinHelper._();
+
+  static const _storage = FlutterSecureStorage();
+
+  static String randomSalt() {
+    final r = Random.secure();
+    return base64Encode(List<int>.generate(16, (_) => r.nextInt(256)));
+  }
+
+  static String hashPin(String pin, String salt) =>
+      sha256.convert(utf8.encode('$salt:$pin')).toString();
+
+  static Future<bool> verify(String pin) async {
+    final pinHash = await _storage.read(key: 'pin_hash');
+    final pinSalt = await _storage.read(key: 'pin_salt');
+    if (pinHash != null && pinSalt != null) {
+      return hashPin(pin, pinSalt) == pinHash;
+    }
+    final legacy = await _storage.read(key: 'app_pin');
+    if (legacy != null && legacy == pin) {
+      await setPin(pin);
+      await _storage.delete(key: 'app_pin');
+      return true;
+    }
+    return false;
+  }
+
+  static Future<void> setPin(String pin) async {
+    final salt = randomSalt();
+    final hashed = hashPin(pin, salt);
+    await _storage.write(key: 'pin_salt', value: salt);
+    await _storage.write(key: 'pin_hash', value: hashed);
+  }
+}
+
 class LockScreen extends StatefulWidget {
   const LockScreen({super.key, this.isRelock = false});
 
-  /// When true the screen is pushed as a re-lock overlay on top of the
-  /// already-unlocked app, so success simply pops back instead of
-  /// replacing the route.
   final bool isRelock;
 
   @override
@@ -27,7 +61,6 @@ class LockScreen extends StatefulWidget {
 class _LockScreenState extends State<LockScreen> {
   final storage = const FlutterSecureStorage();
   final auth = LocalAuthentication();
-  final pinController = TextEditingController();
   Timer? _ticker;
 
   String? pinHash;
@@ -37,6 +70,8 @@ class _LockScreenState extends State<LockScreen> {
   String message = '';
   bool loading = true;
   String entered = '';
+  // Used for first-time PIN confirmation (enter twice).
+  String? pendingNewPin;
   int failures = 0;
   DateTime? lockoutUntil;
 
@@ -60,7 +95,6 @@ class _LockScreenState extends State<LockScreen> {
   @override
   void dispose() {
     _ticker?.cancel();
-    pinController.dispose();
     super.dispose();
   }
 
@@ -111,7 +145,6 @@ class _LockScreenState extends State<LockScreen> {
   void addDigit(String d) {
     if (isLockedOut || entered.length >= 4) return;
     entered += d;
-    pinController.text = entered;
     setState(() {});
     if (entered.length == 4) submit();
   }
@@ -119,14 +152,12 @@ class _LockScreenState extends State<LockScreen> {
   void backspace() {
     if (isLockedOut || entered.isEmpty) return;
     entered = entered.substring(0, entered.length - 1);
-    pinController.text = entered;
     setState(() {});
   }
 
   Future<void> submit() async {
     if (isLockedOut) {
       entered = '';
-      pinController.clear();
       if (mounted) setState(() {});
       return;
     }
@@ -136,7 +167,7 @@ class _LockScreenState extends State<LockScreen> {
       return;
     }
     if (hasPinSet) {
-      final ok = await verifyPin(pin);
+      final ok = await PinHelper.verify(pin);
       if (ok) {
         await resetFailures();
         goHome();
@@ -144,38 +175,29 @@ class _LockScreenState extends State<LockScreen> {
       }
       await registerFailure();
     } else {
-      final salt = randomSalt();
-      final hashed = hashPin(pin, salt);
-      await storage.write(key: 'pin_salt', value: salt);
-      await storage.write(key: 'pin_hash', value: hashed);
-      pinSalt = salt;
-      pinHash = hashed;
+      // First-time setup: require confirmation so a typo can't lock the user out.
+      if (pendingNewPin == null) {
+        pendingNewPin = pin;
+        entered = '';
+        message = '';
+        if (mounted) setState(() {});
+        return;
+      }
+      if (pin != pendingNewPin) {
+        pendingNewPin = null;
+        entered = '';
+        message = 'PINS DID NOT MATCH';
+        if (mounted) setState(() {});
+        return;
+      }
+      await PinHelper.setPin(pin);
+      pinHash = 'set';
+      pendingNewPin = null;
       goHome();
+      return;
     }
     entered = '';
-    pinController.clear();
     if (mounted) setState(() {});
-  }
-
-  Future<bool> verifyPin(String pin) async {
-    if (pinHash != null && pinSalt != null) {
-      return hashPin(pin, pinSalt!) == pinHash;
-    }
-    if (legacyPin != null) {
-      if (pin == legacyPin) {
-        final salt = randomSalt();
-        final hashed = hashPin(pin, salt);
-        await storage.write(key: 'pin_salt', value: salt);
-        await storage.write(key: 'pin_hash', value: hashed);
-        await storage.delete(key: 'app_pin');
-        pinSalt = salt;
-        pinHash = hashed;
-        legacyPin = null;
-        return true;
-      }
-      return false;
-    }
-    return false;
   }
 
   Future<void> registerFailure() async {
@@ -189,7 +211,6 @@ class _LockScreenState extends State<LockScreen> {
       message = 'WRONG PIN';
     }
     entered = '';
-    pinController.clear();
     await storage.write(key: 'pin_attempts', value: '$failures');
     if (lockoutUntil == null) {
       await storage.delete(key: 'pin_lockout_until');
@@ -210,14 +231,6 @@ class _LockScreenState extends State<LockScreen> {
     await storage.delete(key: 'pin_lockout_until');
   }
 
-  String randomSalt() {
-    final r = Random.secure();
-    return base64Encode(List<int>.generate(16, (_) => r.nextInt(256)));
-  }
-
-  String hashPin(String pin, String salt) =>
-      sha256.convert(utf8.encode('$salt:$pin')).toString();
-
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
@@ -233,8 +246,12 @@ class _LockScreenState extends State<LockScreen> {
 
     final isNewPin = !hasPinSet;
     final showLockout = isLockedOut;
+    final badgeText = showLockout
+        ? 'LOCKED — ${lockoutSecondsLeft}s'
+        : isNewPin
+        ? (pendingNewPin == null ? 'SET 4-DIGIT PIN' : 'CONFIRM PIN')
+        : 'ENTER PIN';
 
-    // Prevent Android back / iOS swipe from bypassing the re-lock screen.
     return PopScope(
       canPop: !widget.isRelock,
       child: Scaffold(
@@ -246,7 +263,6 @@ class _LockScreenState extends State<LockScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // ── Riptide pixel hero card ──────────────────────────────
                   PixelDitherBanner(
                     pixelSize: 5,
                     child: Padding(
@@ -263,13 +279,13 @@ class _LockScreenState extends State<LockScreen> {
                               ),
                           const SizedBox(height: 16),
                           const Text(
-                            'PAKA',
+                            'DOC_APP',
                             style: TextStyle(
                               fontFamily: 'Poppins',
-                              fontSize: 32,
+                              fontSize: 30,
                               fontWeight: FontWeight.w800,
                               color: RiptideColors.ice,
-                              letterSpacing: 6,
+                              letterSpacing: 4,
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -299,7 +315,6 @@ class _LockScreenState extends State<LockScreen> {
 
                   const SizedBox(height: 26),
 
-                  // ── Mode badge ───────────────────────────────────────────
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
@@ -313,14 +328,14 @@ class _LockScreenState extends State<LockScreen> {
                       border: Border.all(
                         color: showLockout
                             ? RiptideColors.coral
-                            : RiptideColors.sky,
+                            : (pendingNewPin != null
+                                  ? RiptideColors.mint
+                                  : RiptideColors.sky),
                         width: 1.5,
                       ),
                     ),
                     child: Text(
-                      showLockout
-                          ? 'LOCKED — ${lockoutSecondsLeft}s'
-                          : (isNewPin ? 'SET 4-DIGIT PIN' : 'ENTER PIN'),
+                      badgeText,
                       style: TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 11,
@@ -334,7 +349,6 @@ class _LockScreenState extends State<LockScreen> {
                   ),
                   const SizedBox(height: 18),
 
-                  // ── Pixel PIN cells ──────────────────────────────────────
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: List.generate(4, (i) {
@@ -368,7 +382,6 @@ class _LockScreenState extends State<LockScreen> {
                   ),
                   const SizedBox(height: 12),
 
-                  // ── Error message ────────────────────────────────────────
                   SizedBox(
                     height: 18,
                     child: AnimatedOpacity(
@@ -388,7 +401,6 @@ class _LockScreenState extends State<LockScreen> {
                   ),
                   const SizedBox(height: 16),
 
-                  // ── Pixel keypad ─────────────────────────────────────────
                   BrutalKeypad(
                     onDigit: addDigit,
                     onBack: backspace,

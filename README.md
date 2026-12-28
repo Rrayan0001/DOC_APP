@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/readme/hero-banner.svg" alt="Paka — Riptide Offline ID & Card Vault" width="100%" />
+<img src="assets/readme/hero-banner.svg" alt="DOC_APP — Riptide Offline ID & Card Vault" width="100%" />
 
 <br />
 
@@ -13,7 +13,7 @@
 <!-- Download CTA -->
 <p>
   <a href="https://github.com/Rrayan0001/DOC_APP/raw/main/app-arm64-v8a-release.apk">
-    <img src="https://img.shields.io/badge/DOWNLOAD_PAKA_APK-arm64--v8a_(direct)-3EA3E1?style=for-the-badge&logo=android&logoColor=080D14&labelColor=080D14" alt="Download Paka Android APK" />
+    <img src="https://img.shields.io/badge/DOWNLOAD_DOC__APP_APK-arm64--v8a_(direct)-3EA3E1?style=for-the-badge&logo=android&logoColor=080D14&labelColor=080D14" alt="Download DOC_APP Android APK" />
   </a>
   <a href="app-arm64-v8a-release.apk">
     <img src="https://img.shields.io/badge/VIEW_APK_FILE-DOC__APP-2475C4?style=for-the-badge&logo=github&logoColor=D8F5F3&labelColor=080D14" alt="View APK in repo" />
@@ -27,7 +27,7 @@
   <img src="https://img.shields.io/badge/Storage-AES--256_Hive-5CE1B8?style=flat-square&logo=letsencrypt&logoColor=080D14&labelColor=0D1622" alt="AES-256 Hive" />
   <img src="https://img.shields.io/badge/OCR-ML_Kit_On--Device-1A5CAC?style=flat-square&logo=google&logoColor=D8F5F3&labelColor=0D1622" alt="ML Kit OCR" />
   <img src="https://img.shields.io/badge/Local_AI-MiniLM--L6--v2-3EA3E1?style=flat-square&labelColor=0D1622" alt="MiniLM Local AI" />
-  <img src="https://img.shields.io/badge/Tests-46%2F46_Passing-5CE1B8?style=flat-square&labelColor=0D1622" alt="46/46 Tests Passing" />
+  <img src="https://img.shields.io/badge/Tests-55%2F55_Passing-5CE1B8?style=flat-square&labelColor=0D1622" alt="55/55 Tests Passing" />
 </p>
 
 <p>
@@ -48,16 +48,16 @@
 
 ## 📲 Download
 
-<img src="assets/readme/paka-icon.png" alt="Paka App Icon" width="84" align="right" />
+<img src="assets/readme/paka-icon.png" alt="DOC_APP App Icon" width="84" align="right" />
 
-Download **Paka** directly from this repository — no Play Store account, no tracking, no cloud sign-up:
+Download **DOC_APP** directly from this repository — no Play Store account, no tracking, no cloud sign-up:
 
 - **Direct Download (Recommended for modern Android phones):** [**`app-arm64-v8a-release.apk`**](https://github.com/Rrayan0001/DOC_APP/raw/main/app-arm64-v8a-release.apk)
 - **Browse in Repo:** [`app-arm64-v8a-release.apk`](app-arm64-v8a-release.apk)
 
 > **Repo URL:** `https://github.com/Rrayan0001/DOC_APP.git`
 >
-> *No cloud backend required — once installed, Paka works 100% offline. Optional one-time ~23 MB AI model download enables semantic search.*
+> *No cloud backend required — once installed, DOC_APP works 100% offline. Optional one-time ~23 MB AI model download enables semantic search.*
 
 <p align="center">
   <img src="assets/readme/divider.svg" alt="" width="100%" />
@@ -104,6 +104,26 @@ Download **Paka** directly from this repository — no Play Store account, no tr
     <td width="50%" valign="top">
       <h3>🌐 Government Portal Launcher</h3>
       Pre-seeded quick-launch grid for <b>DigiLocker</b>, <b>Income Tax</b>, <b>UIDAI (Aadhaar)</b>, <b>Parivahan</b>, and <b>EPFO</b> — add or remove any portal in seconds.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>📦 Phone-to-Phone Encrypted Backup</h3>
+      Switching phones? Export your entire vault (metadata + fields + portals + PDF/image binaries) into one <b>PBKDF2 + AES-256-GCM</b> <code>.docapp</code> file, transfer via Nearby Share / LocalSend / USB / Drive, and restore on your new Android device with your passphrase.
+    </td>
+    <td width="50%" valign="top">
+      <h3>🔒 Full At-Rest Encryption &amp; FLAG_SECURE</h3>
+      Both Hive metadata (AES-256) and stored document files (<b>AES-256-GCM</b> <code>.enc</code>) are encrypted on disk. Android <code>FLAG_SECURE</code> blocks screenshots and hides IDs in the recents switcher. Includes one-tap legacy file upgrade in Settings.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>💳 Virtual Cards, Front+Back &amp; Expiry Alerts</h3>
+      Dedicated <b>Front + Back</b> card capture reads number/expiry and back-side CVV together. View sleek Riptide virtual cards with <b>masked CVV &amp; card digits</b> (tap to reveal), pin favorites to the top, organize with custom <code>#tags</code>, and see alerts for expired or soon-expiring IDs/cards (≤60 days).
+    </td>
+    <td width="50%" valign="top">
+      <h3>⚙️ Unified Settings &amp; PIN Control</h3>
+      Manage Backup/Restore, Change PIN (plus first-time PIN confirmation), file encryption audit, daily auto-analyzer toggle, sensitive field masking, Dark/Light/System theme, and temp cache cleanup from one crisp screen.
     </td>
   </tr>
 </table>
@@ -153,7 +173,7 @@ flowchart LR
 
 ## 🎨 Riptide Pixel Theme
 
-Paka ships with a custom **retro pixel-art UI** (ordered 4×4 Bayer dithered wave banners, discrete 11×11 pixel shield emblem, equalizer category bar strip, sharp 2–4 px pixel frames) built strictly around the **Riptide** color palette:
+DOC_APP ships with a custom **retro pixel-art UI** (ordered 4×4 Bayer dithered wave banners, discrete 11×11 pixel shield emblem, equalizer category bar strip, sharp 2–4 px pixel frames) built strictly around the **Riptide** color palette:
 
 <p align="center">
   <img src="assets/readme/riptide-palette.svg" alt="Riptide Color Palette: #D8F5F3 #3EA3E1 #2475C4 #1A5CAC #080D14" width="100%" />
@@ -186,13 +206,13 @@ Paka ships with a custom **retro pixel-art UI** (ordered 4×4 Bayer dithered wav
 | **Data Residency** | Zero telemetry, zero analytics, zero cloud APIs. Only network calls are the opt-in ~23 MB MiniLM download and portal favicons |
 
 <details>
-<summary><b>Known Hardening Roadmap (click to expand)</b></summary>
+<summary><b>Recently Shipped Hardening</b></summary>
 
-- [ ] Encrypt copied document binaries (images/PDFs) at rest on disk in addition to Hive metadata
-- [ ] Add Android `FLAG_SECURE` to block screenshots & app-switcher thumbnails
-- [ ] Add iOS `NSFaceIDUsageDescription`, `NSCameraUsageDescription`, and `NSPhotoLibraryUsageDescription` in `Info.plist`
-- [ ] Per-page OCR bounding boxes in multi-page PDF redaction + automatic cleanup of temp redacted PNGs
-- [ ] Upgrade release Android build from debug keystore to a proper release keystore
+- [x] Encrypt copied document binaries (images/PDFs) at rest with AES-256-GCM + Settings legacy file upgrade
+- [x] Add Android `FLAG_SECURE` to block screenshots & app-switcher thumbnails
+- [x] Add iOS `NSFaceIDUsageDescription`, `NSCameraUsageDescription`, and `NSPhotoLibraryUsageDescription` in `Info.plist`
+- [x] Per-page OCR bounding boxes in multi-page PDF redaction + automatic cleanup of temp redacted PNGs
+- [x] First-time PIN confirmation + Change PIN flow + Encrypted `.docapp` phone-to-phone backup & restore
 
 </details>
 
@@ -296,7 +316,7 @@ flutter build apk --release --split-per-abi
 
 ### Built with Flutter, on-device AI & the Riptide pixel palette.
 
-**Paka** — *Your IDs belong on your phone, not someone else's cloud.*
+**DOC_APP** — *Your IDs belong on your phone, not someone else's cloud.*
 
 <br />
 

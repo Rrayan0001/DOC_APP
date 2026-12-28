@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../services/file_crypto_service.dart';
 import '../services/redaction_service.dart';
 import '../services/vault_store.dart';
 import '../theme/app_theme.dart';
@@ -37,6 +38,12 @@ class _RedactPreviewScreenState extends State<RedactPreviewScreen> {
   void initState() {
     super.initState();
     _generate();
+  }
+
+  @override
+  void dispose() {
+    RedactionService.cleanupTempFiles();
+    super.dispose();
   }
 
   Future<void> _generate() async {
@@ -83,16 +90,21 @@ class _RedactPreviewScreenState extends State<RedactPreviewScreen> {
         .whenComplete(() => VaultStore.suspendAutoLock = false);
   }
 
-  void _shareOriginal() {
+  Future<void> _shareOriginal() async {
     VaultStore.suspendAutoLock = true;
-    SharePlus.instance
-        .share(
-          ShareParams(
-            files: [for (final p in widget.paths) XFile(p)],
-            text: widget.title,
-          ),
-        )
-        .whenComplete(() => VaultStore.suspendAutoLock = false);
+    try {
+      final readable = <XFile>[];
+      for (final p in widget.paths) {
+        final out = await FileCryptoService.materializeForRead(p);
+        readable.add(XFile(out));
+      }
+      if (readable.isEmpty) return;
+      await SharePlus.instance.share(
+        ShareParams(files: readable, text: widget.title),
+      );
+    } finally {
+      VaultStore.suspendAutoLock = false;
+    }
   }
 
   String _label(RedactField f) {

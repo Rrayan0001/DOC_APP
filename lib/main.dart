@@ -88,7 +88,7 @@ class _GovVaultAppState extends State<GovVaultApp> with WidgetsBindingObserver {
       valueListenable: themeModeNotifier,
       builder: (context, mode, _) {
         return MaterialApp(
-          title: 'Paka',
+          title: 'DOC_APP',
           debugShowCheckedModeBanner: false,
           theme: BrutalTheme.light(),
           darkTheme: BrutalTheme.dark(),

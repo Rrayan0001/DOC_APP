@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -7,7 +8,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 
 import '../theme/app_theme.dart' show themeModeNotifier;
 
-/// Central access point for the app's data.
+/// Central access point for the app's encrypted data.
 ///
 /// All Hive boxes are AES-256 encrypted with a key generated on first run and
 /// stored in the platform secure storage (Keychain / Keystore). Existing
@@ -19,11 +20,16 @@ class VaultStore {
   static late final Box sites;
   static late final Box settings;
 
-  /// Set to true while a native file-picker / document-scanner flow is
-  /// running, so returning to the app does not immediately re-lock it.
+  /// Raw 32-byte AES-256 master key (held in memory while unlocked for
+  /// encrypting/decrypting stored PDFs and images at rest).
+  static late Uint8List masterKeyBytes;
+
+  /// Set to true while a native file-picker / scanner / share flow is running,
+  /// so returning to the app does not immediately re-lock it.
   static bool suspendAutoLock = false;
 
   static const _keyName = 'hive_key';
+  static const _maskKey = 'maskSensitive';
   static final Random _random = Random.secure();
 
   static Future<void> init() async {
@@ -32,13 +38,13 @@ class VaultStore {
     final keyStr = await secure.read(key: _keyName);
 
     if (keyStr == null) {
-      // Legacy install: boxes on disk were written unencrypted. Copy the data
-      // out, wipe the plaintext files, then recreate the boxes encrypted.
       final legacyDocs = await _readLegacyBox('documents');
       final legacySites = await _readLegacyBox('sites');
-      final newKey = base64Encode(Hive.generateSecureKey());
+      final rawKey = Hive.generateSecureKey();
+      masterKeyBytes = Uint8List.fromList(rawKey);
+      final newKey = base64Encode(rawKey);
       await secure.write(key: _keyName, value: newKey);
-      final cipher = HiveAesCipher(base64Decode(newKey));
+      final cipher = HiveAesCipher(rawKey);
       documents = await Hive.openBox('documents', encryptionCipher: cipher);
       sites = await Hive.openBox('sites', encryptionCipher: cipher);
       settings = await Hive.openBox('settings', encryptionCipher: cipher);
@@ -49,7 +55,9 @@ class VaultStore {
         await sites.add(value);
       }
     } else {
-      final cipher = HiveAesCipher(base64Decode(keyStr));
+      final rawKey = base64Decode(keyStr);
+      masterKeyBytes = Uint8List.fromList(rawKey);
+      final cipher = HiveAesCipher(rawKey);
       documents = await Hive.openBox('documents', encryptionCipher: cipher);
       sites = await Hive.openBox('sites', encryptionCipher: cipher);
       settings = await Hive.openBox('settings', encryptionCipher: cipher);
@@ -76,8 +84,16 @@ class VaultStore {
     }
   }
 
-  /// Opens a legacy plaintext box, reads all entries, and destroys it so it
-  /// can be recreated with encryption.
+  /// Whether sensitive fields (CVV & middle card digits) are masked by default.
+  static bool get maskSensitive {
+    final v = settings.get(_maskKey);
+    return v is bool ? v : true;
+  }
+
+  static set maskSensitive(bool value) {
+    settings.put(_maskKey, value);
+  }
+
   static Future<List<dynamic>> _readLegacyBox(String name) async {
     try {
       final box = await Hive.openBox(name);
@@ -89,7 +105,6 @@ class VaultStore {
     }
   }
 
-  /// Older documents were stored without a stable id; assign one.
   static Future<void> _migrateDocIds() async {
     for (var i = 0; i < documents.length; i++) {
       final doc = documents.getAt(i);
