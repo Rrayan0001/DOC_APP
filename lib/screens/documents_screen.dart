@@ -794,7 +794,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     }
   }
 
-  Future<void> deleteDocument(int index) async {
+  Future<void> deleteDocumentById(String id) async {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
@@ -815,10 +815,12 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       ),
     );
     if (confirm != true) return;
+    final index = VaultStore.indexOfDoc(id);
+    if (index < 0) return;
     final doc = box.getAt(index) as Map;
     final stored = doc['paths'];
     final paths = <String>[
-      doc['path'] as String,
+      if (doc['path'] != null) doc['path'].toString(),
       if (stored is List) ...stored.map((e) => e.toString()),
     ];
     for (final p in paths.toSet()) {
@@ -1453,20 +1455,20 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                 ),
                 delegate: SliverChildBuilderDelegate((context, i) {
                   final doc = filtered[i];
-                  final realIndex = doc['_idx'] as int;
+                  final docId = (doc['id'] ?? '').toString();
                   return _DocCard(
                     doc: doc,
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(
                         builder: (_) => DocumentDetailScreen(
-                          docId: (doc['id'] ?? '').toString(),
-                          onDelete: () => deleteDocument(realIndex),
+                          docId: docId,
+                          onDelete: () => deleteDocumentById(docId),
                           onRescan: _rescanById,
                         ),
                       ),
                     ).then((_) => setState(() {})),
-                    onDelete: () => deleteDocument(realIndex),
+                    onDelete: () => deleteDocumentById(docId),
                   );
                 }, childCount: filtered.length),
               ),

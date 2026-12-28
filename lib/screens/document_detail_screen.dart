@@ -211,6 +211,81 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     );
   }
 
+  Future<void> _confirmAndDelete() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) {
+        final p = dialogCtx.palette;
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          child: Container(
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(
+              color: p.surface,
+              borderRadius: BorderRadius.circular(4),
+              border: Border.all(color: p.danger, width: 2),
+              boxShadow: [
+                BoxShadow(
+                  color: p.shadow,
+                  offset: const Offset(4, 4),
+                  blurRadius: 0,
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'DELETE DOCUMENT?',
+                  style: TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: p.danger,
+                    letterSpacing: 1,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'This will permanently remove this document and its encrypted files. This cannot be undone.',
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 13,
+                    color: p.muted,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(dialogCtx, false),
+                      child: const Text('CANCEL'),
+                    ),
+                    const SizedBox(width: 8),
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: p.danger,
+                        foregroundColor: RiptideColors.abyss,
+                        side: BorderSide(color: p.danger, width: 2),
+                      ),
+                      onPressed: () => Navigator.pop(dialogCtx, true),
+                      child: const Text('DELETE'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (confirm != true) return;
+    await _deleteDocById(widget.docId);
+    if (mounted) Navigator.pop(context, true);
+  }
+
   Future<void> _deleteDocById(String id) async {
     final index = VaultStore.indexOfDoc(id);
     if (index < 0) return;
@@ -633,11 +708,9 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
               onPressed: _rescan,
             ),
           IconButton(
+            tooltip: 'Delete document',
             icon: Icon(Icons.delete_outline, color: p.danger),
-            onPressed: () {
-              widget.onDelete();
-              Navigator.pop(context);
-            },
+            onPressed: _confirmAndDelete,
           ),
         ],
       ),
